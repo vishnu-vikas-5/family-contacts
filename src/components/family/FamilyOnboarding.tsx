@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Loader2, LogOut, Mail, Plus, Users, X } from 'lucide-react';
+import { Check, Loader2, LogOut, Mail, Plus, User, Users, X } from 'lucide-react';
 import type { PendingUserInvitation } from '../../types/database';
 
 interface FamilyOnboardingProps {
@@ -8,6 +8,7 @@ interface FamilyOnboardingProps {
   onCreateFamily: (name: string) => Promise<void>;
   onAcceptInvitation: (invitationId: string) => Promise<void>;
   onDeclineInvitation: (invitationId: string) => Promise<void>;
+  onOpenProfile: () => void;
   onSignOut: () => Promise<void>;
 }
 
@@ -17,6 +18,7 @@ export function FamilyOnboarding({
   onCreateFamily,
   onAcceptInvitation,
   onDeclineInvitation,
+  onOpenProfile,
   onSignOut,
 }: FamilyOnboardingProps) {
   const [familyName, setFamilyName] = useState('');
@@ -78,14 +80,24 @@ export function FamilyOnboarding({
               <p className="text-xs text-slate-500">{userEmail}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-brand-steel/50 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-brand-cream/60"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            Sign out
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-brand-steel/50 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-brand-cream/60"
+            >
+              <User className="h-4 w-4" aria-hidden="true" />
+              Profile
+            </button>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-brand-steel/50 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-brand-cream/60"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
         </div>
 
         {pendingInvitations.length > 0 && (

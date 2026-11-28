@@ -6,6 +6,7 @@ import { Dashboard } from './components/dashboard/Dashboard';
 import { Header } from './components/dashboard/Header';
 import { FamilyOnboarding } from './components/family/FamilyOnboarding';
 import { FamilySettingsModal } from './components/family/FamilySettingsModal';
+import { ProfileModal } from './components/profile/ProfileModal';
 import { SupabaseSetupScreen } from './components/ui/SupabaseSetupScreen';
 import { ToastContainer, type ToastItem, type ToastVariant } from './components/ui/ToastContainer';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -60,6 +61,8 @@ export function App() {
   const [myPendingInvitations, setMyPendingInvitations] = useState<PendingUserInvitation[]>([]);
 
   const [isFamilyModalOpen, setIsFamilyModalOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const handledTokenRef = useRef<string | null>(null);
 
@@ -101,8 +104,12 @@ export function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+        setIsProfileModalOpen(true);
+      }
     });
 
     return () => {
@@ -479,6 +486,16 @@ export function App() {
     }
   };
 
+  const handleProfileUpdated = async () => {
+    const { data } = await supabase.auth.getUser();
+    if (data.user) {
+      setSession((prev) => (prev ? { ...prev, user: data.user } : prev));
+    }
+    if (activeFamilyId) {
+      await loadFamilyDetails(activeFamilyId);
+    }
+  };
+
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -486,6 +503,8 @@ export function App() {
       return;
     }
     setIsFamilyModalOpen(false);
+    setIsProfileModalOpen(false);
+    setIsPasswordRecovery(false);
     notify('info', 'Signed out.');
   };
 
@@ -522,6 +541,10 @@ export function App() {
           onCreateFamily={handleCreateFamily}
           onAcceptInvitation={handleAcceptInvitation}
           onDeclineInvitation={handleDeclineInvitation}
+          onOpenProfile={() => {
+            setIsPasswordRecovery(false);
+            setIsProfileModalOpen(true);
+          }}
           onSignOut={handleSignOut}
         />
       ) : (
@@ -534,6 +557,10 @@ export function App() {
             userName={(session.user.user_metadata?.full_name as string | undefined) ?? ''}
             pendingInvitesCount={myPendingInvitations.length}
             onOpenFamilySettings={() => setIsFamilyModalOpen(true)}
+            onOpenProfile={() => {
+              setIsPasswordRecovery(false);
+              setIsProfileModalOpen(true);
+            }}
             onSignOut={handleSignOut}
           />
 
@@ -569,6 +596,28 @@ export function App() {
             onNotify={notify}
           />
         </div>
+      )}
+
+      {session && (
+        <ProfileModal
+          open={isProfileModalOpen}
+          onClose={() => {
+            setIsProfileModalOpen(false);
+            setIsPasswordRecovery(false);
+          }}
+          userEmail={session.user.email ?? ''}
+          userName={(session.user.user_metadata?.full_name as string | undefined) ?? ''}
+          userPhone={(session.user.user_metadata?.phone as string | undefined) ?? ''}
+          createdAt={session.user.created_at}
+          activeFamilyName={activeFamily?.name}
+          activeFamilyRole={
+            members.find((m) => m.user_id === session.user.id)?.role
+          }
+          isRecoveryMode={isPasswordRecovery}
+          onProfileUpdated={handleProfileUpdated}
+          onSignOut={handleSignOut}
+          onNotify={notify}
+        />
       )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

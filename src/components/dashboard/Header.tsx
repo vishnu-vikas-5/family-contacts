@@ -1,4 +1,5 @@
-import { ChevronDown, LogOut, Settings, Users } from 'lucide-react';
+import { ChevronDown, LogOut, Settings, User, Users } from 'lucide-react';
+import { getInitials } from '../../lib/contactUtils';
 import type { Family } from '../../types/database';
 
 interface HeaderProps {
@@ -9,6 +10,7 @@ interface HeaderProps {
   userName: string;
   pendingInvitesCount: number;
   onOpenFamilySettings: () => void;
+  onOpenProfile: () => void;
   onSignOut: () => Promise<void>;
 }
 
@@ -20,6 +22,7 @@ export function Header({
   userName,
   pendingInvitesCount,
   onOpenFamilySettings,
+  onOpenProfile,
   onSignOut,
 }: HeaderProps) {
   return (
@@ -81,13 +84,29 @@ export function Header({
             )}
           </button>
 
-          <div className="flex items-center gap-2.5 rounded-xl border border-brand-steel/40 bg-brand-mint/20 py-1.5 pr-1.5 pl-3">
-            <div className="hidden text-right sm:block">
-              <p className="max-w-36 truncate text-xs font-semibold text-slate-800">
-                {userName || userEmail}
-              </p>
-              <p className="max-w-36 truncate text-[11px] text-slate-500">{userEmail}</p>
-            </div>
+          <div className="flex items-center gap-1.5 rounded-xl border border-brand-steel/40 bg-brand-mint/20 p-1">
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              aria-label="Open profile and password settings"
+              title="Profile & password settings"
+              className="flex min-h-9 items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-brand-primary"
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-mint/70 text-[11px] font-semibold text-brand-primary-deep"
+              >
+                {userName ? getInitials(userName) : <User className="h-3.5 w-3.5" />}
+              </span>
+              <span className="hidden sm:block">
+                <span className="block max-w-32 truncate text-xs font-semibold text-slate-800">
+                  {userName || userEmail}
+                </span>
+                <span className="block max-w-32 truncate text-[11px] text-slate-500">
+                  Profile & Password
+                </span>
+              </span>
+            </button>
             <button
               type="button"
               onClick={onSignOut}
@@ -96,7 +115,7 @@ export function Header({
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-2xs ring-1 ring-brand-steel/40 transition-colors hover:bg-brand-cream/60 focus-visible:outline-2 focus-visible:outline-brand-primary"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sm:hidden">Sign out</span>
+              <span className="sr-only sm:not-sr-only sm:hidden">Sign out</span>
             </button>
           </div>
         </div>
