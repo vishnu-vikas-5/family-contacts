@@ -52,10 +52,19 @@ describe('contactUtils', () => {
     expect(buildMailtoHref('')).toBe('');
   });
 
-  it('builds URL-encoded Google Maps directions URL', () => {
+  it('builds URL-encoded Google Maps directions URL and opens map share links directly', () => {
     const url = buildGoogleMapsUrl('42 MG Road, Indiranagar, Bengaluru');
     expect(url).toBe(
       'https://www.google.com/maps/search/?api=1&query=42%20MG%20Road%2C%20Indiranagar%2C%20Bengaluru'
+    );
+    expect(buildGoogleMapsUrl('https://maps.app.goo.gl/rQ8QTLp2MNXNbtMQ7')).toBe(
+      'https://maps.app.goo.gl/rQ8QTLp2MNXNbtMQ7'
+    );
+    expect(
+      buildGoogleMapsUrl('Home, Pollachi\nhttps://maps.app.goo.gl/rQ8QTLp2MNXNbtMQ7')
+    ).toBe('https://maps.app.goo.gl/rQ8QTLp2MNXNbtMQ7');
+    expect(buildGoogleMapsUrl('javascript:alert(1)')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=javascript%3Aalert(1)'
     );
     expect(buildGoogleMapsUrl('   ')).toBe('');
   });

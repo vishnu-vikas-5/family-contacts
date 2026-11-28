@@ -43,13 +43,42 @@ export function buildMailtoHref(email: string): string {
   return `mailto:${encodeURIComponent(trimmed)}`;
 }
 
+const MAP_URL_IN_TEXT_REGEX =
+  /https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[^/\s]+\/maps|maps\.google\.[^/\s]+|maps\.apple\.com)\S*/i;
+
 /**
- * Builds a universal Google Maps search/directions URL that opens in the
- * browser on desktop and deep-links into the Google Maps app on iOS/Android.
+ * Builds a universal Google Maps directions URL. If the saved value is already
+ * an http(s) URL (such as a `https://maps.app.goo.gl/...` share link) or
+ * contains a map URL alongside notes, it opens that URL directly; otherwise it
+ * encodes the street address or coordinates into a Google Maps search URL.
  */
 export function buildGoogleMapsUrl(address: string): string {
   const trimmed = address.trim();
   if (!trimmed) return '';
+
+  if (/^https?:\/\/\S+$/i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.toString();
+      }
+    } catch {
+      // Fall through to query encoding if not a valid URL
+    }
+  }
+
+  const embeddedMapUrl = trimmed.match(MAP_URL_IN_TEXT_REGEX)?.[0];
+  if (embeddedMapUrl) {
+    try {
+      const parsed = new URL(embeddedMapUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.toString();
+      }
+    } catch {
+      // Fall through to query encoding
+    }
+  }
+
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(trimmed)}`;
 }
 

@@ -412,7 +412,7 @@ export function ContactFormModal({
             Address / Location
           </label>
           <p id="contact-address-hint" className="mb-1.5 text-xs text-slate-500">
-            Used to open turn-by-turn directions in Google Maps.
+            Enter a street address or paste a Google Maps share link for directions.
           </p>
           <textarea
             ref={addressInputRef}
