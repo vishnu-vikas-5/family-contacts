@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-primary: #647FBC;
+  --color-brand-primary-hover: #526CA8;
+  --color-brand-primary-deep: #3B5288;
+  --color-brand-steel: #91ADC8;
+  --color-brand-mint: #AED6CF;
+  --color-brand-cream: #FAFDD6;
+  --color-brand-canvas: #FAFDF6;
+}
+
+@layer base {
+  html {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  textarea,
+  select {
+    font: inherit;
+    font-size: max(1rem, 1em);
+  }
+}
+
+/* Native <dialog> modal scroll containment & backdrop (modern-web-guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(30 41 66 / 0.42);
+  backdrop-filter: blur(2px);
+}
+
+/* Post-interaction form validation styling (:user-invalid + fallback class) */
+.field-control:is(:user-invalid, .user-invalid-fallback) {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+}
+
+.field-control:is(:user-invalid, .user-invalid-fallback):focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(220 38 38 / 0.16);
+}
+
+.field-control:is(:user-valid, .user-valid-fallback) {
+  border-color: #647FBC;
+}
+
+.field-error-msg {
+  display: none;
+}
+
+.field-control:is(:user-invalid, .user-invalid-fallback) + .field-error-msg {
+  display: flex;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
