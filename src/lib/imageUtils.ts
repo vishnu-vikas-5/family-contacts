@@ -1,5 +1,5 @@
 const MAX_AVATAR_DIMENSION = 600;
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 export function validateAvatarFile(file: File): string | null {
@@ -7,7 +7,7 @@ export function validateAvatarFile(file: File): string | null {
     return 'Please select a JPG, PNG, WebP, or GIF image.';
   }
   if (file.size > MAX_UPLOAD_BYTES) {
-    return 'Image must be 5 MB or smaller.';
+    return 'Image must be 20 MB or smaller.';
   }
   return null;
 }

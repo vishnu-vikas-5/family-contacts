@@ -313,7 +313,7 @@ export function ContactFormModal({
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-slate-800">Profile picture</p>
             <p className="mt-0.5 text-xs text-slate-500">
-              Optional · JPG, PNG, or WebP (max 5 MB)
+              Optional · JPG, PNG, or WebP (max 20 MB)
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <input
@@ -614,6 +614,10 @@ export function ContactFormModal({
         file={croppingFile}
         onCancel={() => setCroppingFile(null)}
         onConfirm={handleCropConfirmed}
+        onChooseAnother={() => {
+          setCroppingFile(null);
+          fileInputRef.current?.click();
+        }}
       />
     </>
   );

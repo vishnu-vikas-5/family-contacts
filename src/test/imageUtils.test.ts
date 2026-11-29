@@ -17,11 +17,11 @@ describe('imageUtils', () => {
     expect(validateAvatarFile(pdfFile)).toMatch(/JPG, PNG, WebP, or GIF/i);
   });
 
-  it('rejects files over 5 MB', () => {
-    const bigFile = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.png', {
+  it('rejects files over 20 MB', () => {
+    const bigFile = new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'huge.png', {
       type: 'image/png',
     });
-    expect(validateAvatarFile(bigFile)).toMatch(/5 MB/i);
+    expect(validateAvatarFile(bigFile)).toMatch(/20 MB/i);
   });
 
   it('computes cover crop bounds, clamps pan offsets, and maps source rect accurately', () => {
