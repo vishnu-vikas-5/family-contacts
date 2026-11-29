@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Mail, MapPin, Navigation, Pencil, Phone } from 'lucide-react';
 import {
   buildGoogleMapsUrl,
@@ -18,12 +18,21 @@ interface ContactDetailModalProps {
 
 export function ContactDetailModal({ contact, onClose, onEdit }: ContactDetailModalProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [renderedContact, setRenderedContact] = useState<Contact | null>(contact);
 
-  const phones = contact ? getContactPhones(contact) : [];
+  useEffect(() => {
+    if (contact) {
+      setRenderedContact(contact);
+      setAvatarFailed(false);
+    }
+  }, [contact]);
+
+  const active = contact ?? renderedContact;
+  const phones = active ? getContactPhones(active) : [];
   const primaryTelHref = phones[0] ? buildTelHref(phones[0].number) : '';
-  const mailtoHref = contact ? buildMailtoHref(contact.email) : '';
-  const mapsUrl = contact ? buildGoogleMapsUrl(contact.address) : '';
-  const showAvatarImg = Boolean(contact?.avatarSrc) && !avatarFailed;
+  const mailtoHref = active ? buildMailtoHref(active.email) : '';
+  const mapsUrl = active ? buildGoogleMapsUrl(active.address) : '';
+  const showAvatarImg = Boolean(active?.avatarSrc) && !avatarFailed;
 
   return (
     <ModalDialog
@@ -32,17 +41,17 @@ export function ContactDetailModal({ contact, onClose, onEdit }: ContactDetailMo
         setAvatarFailed(false);
         onClose();
       }}
-      title={contact?.name ?? 'Contact Profile'}
+      title={active?.name ?? 'Contact Profile'}
       maxWidthClass="max-w-md"
     >
-      {contact && (
+      {active && (
         <div className="space-y-5">
           {/* Enlarged Profile Photo / Initials */}
           <div className="flex flex-col items-center">
             {showAvatarImg ? (
               <img
-                src={contact.avatarSrc}
-                alt={`${contact.name} profile`}
+                src={active.avatarSrc}
+                alt={`${active.name} profile`}
                 onError={() => setAvatarFailed(true)}
                 className="aspect-square w-60 max-w-full rounded-3xl object-cover shadow-sm ring-1 ring-brand-steel/40 sm:w-64"
               />
@@ -51,7 +60,7 @@ export function ContactDetailModal({ contact, onClose, onEdit }: ContactDetailMo
                 aria-hidden="true"
                 className="flex h-44 w-44 items-center justify-center rounded-3xl bg-brand-mint/50 text-4xl font-semibold text-brand-primary-deep ring-1 ring-brand-steel/35"
               >
-                {getInitials(contact.name)}
+                {getInitials(active.name)}
               </div>
             )}
           </div>
@@ -88,24 +97,24 @@ export function ContactDetailModal({ contact, onClose, onEdit }: ContactDetailMo
               </dd>
             </div>
 
-            {contact.email && (
+            {active.email && (
               <div className="flex items-start gap-3 border-t border-brand-steel/20 pt-3">
                 <dt className="sr-only">Email address</dt>
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary-deep" aria-hidden="true" />
                 <dd className="min-w-0 break-all text-slate-700">
                   <a href={mailtoHref} className="hover:text-brand-primary-deep hover:underline">
-                    {contact.email}
+                    {active.email}
                   </a>
                 </dd>
               </div>
             )}
 
-            {contact.address && (
+            {active.address && (
               <div className="flex items-start gap-3 border-t border-brand-steel/20 pt-3">
                 <dt className="sr-only">Address</dt>
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary-deep" aria-hidden="true" />
                 <dd className="min-w-0 whitespace-pre-line break-words text-slate-700">
-                  {contact.address}
+                  {active.address}
                 </dd>
               </div>
             )}
@@ -178,7 +187,7 @@ export function ContactDetailModal({ contact, onClose, onEdit }: ContactDetailMo
               type="button"
               onClick={() => {
                 onClose();
-                onEdit(contact);
+                onEdit(active);
               }}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-brand-steel/50 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-brand-cream/60"
             >

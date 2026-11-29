@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalDialogProps {
@@ -11,10 +11,66 @@ interface ModalDialogProps {
   lightDismiss?: boolean;
 }
 
+let supportsDisplayTransition: boolean | undefined;
+
+function canTransitionDisplay(): boolean {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (
+    typeof window === 'undefined' ||
+    !window.CSS?.supports?.('transition-behavior', 'allow-discrete') ||
+    !document.body
+  ) {
+    return false;
+  }
+
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.CSS?.supports?.('overlay', 'auto')) &&
+    canTransitionDisplay()
+  );
+}
+
+async function closeTopLayer(dialog: HTMLDialogElement) {
+  if (!dialog.open) return;
+
+  if (!supportsTopLayerExit()) {
+    if (dialog.hasAttribute('data-closing')) return;
+    dialog.setAttribute('data-closing', '');
+    const animations =
+      typeof dialog.getAnimations === 'function'
+        ? dialog.getAnimations({ subtree: true })
+        : [];
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise<void>((resolve) => setTimeout(resolve, 400)),
+      ]);
+    }
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+
+  if (dialog.open) {
+    dialog.close();
+  }
+}
+
 /**
  * Accessible modal dialog powered by the native `<dialog>` element and `showModal()`.
  * Uses `closedby="any"` when light-dismiss is enabled, with a pointerdown/pointerup
- * boundary fallback for browsers that do not yet support `closedBy`.
+ * boundary fallback for browsers that do not yet support `closedBy`, and animates
+ * top-layer entry/exit with `@starting-style` + `[data-closing]` fallback.
  */
 export function ModalDialog({
   open,
@@ -29,14 +85,23 @@ export function ModalDialog({
   const titleId = useId();
   const descId = useId();
 
+  const requestAnimatedClose = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    void closeTopLayer(dialog);
+  }, []);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
+    if (open) {
+      dialog.removeAttribute('data-closing');
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      void closeTopLayer(dialog);
     }
   }, [open]);
 
@@ -45,15 +110,25 @@ export function ModalDialog({
     if (!dialog) return;
 
     const handleClose = () => {
+      dialog.removeAttribute('data-closing');
       dialog.returnValue = '';
       onClose();
     };
 
+    const handleCancel = (event: Event) => {
+      event.preventDefault();
+      if (lightDismiss) {
+        void closeTopLayer(dialog);
+      }
+    };
+
     dialog.addEventListener('close', handleClose);
+    dialog.addEventListener('cancel', handleCancel);
     return () => {
       dialog.removeEventListener('close', handleClose);
+      dialog.removeEventListener('cancel', handleCancel);
     };
-  }, [onClose]);
+  }, [onClose, lightDismiss]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -78,7 +153,7 @@ export function ModalDialog({
 
     const onPointerUp = (e: PointerEvent) => {
       if (pressedOutside && isOutside(e)) {
-        dialog.close();
+        void closeTopLayer(dialog);
       }
       pressedOutside = false;
     };
@@ -112,7 +187,7 @@ export function ModalDialog({
         </div>
         <button
           type="button"
-          onClick={() => dialogRef.current?.close()}
+          onClick={requestAnimatedClose}
           aria-label="Close dialog"
           className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-brand-mint/30 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
         >
