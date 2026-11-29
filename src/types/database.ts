@@ -52,6 +52,8 @@ export interface Contact {
   phones?: PhoneEntry[];
   email: string;
   address: string;
+  avatar_url?: string;
+  avatarSrc?: string;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -62,4 +64,6 @@ export interface ContactFormValues {
   phones: PhoneEntry[];
   email: string;
   address: string;
+  avatarFile?: File | null;
+  removeAvatar?: boolean;
 }

@@ -18,24 +18,35 @@ interface ContactCardProps {
 
 export function ContactCard({ contact, onEdit, onDelete }: ContactCardProps) {
   const [isCallPickerOpen, setIsCallPickerOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const phones = getContactPhones(contact);
   const primaryPhone = phones[0];
   const primaryTelHref = primaryPhone ? buildTelHref(primaryPhone.number) : '';
   const mailtoHref = buildMailtoHref(contact.email);
   const mapsUrl = buildGoogleMapsUrl(contact.address);
+  const showAvatarImg = Boolean(contact.avatarSrc) && !avatarFailed;
 
   return (
     <article className="group flex flex-col justify-between rounded-2xl border border-brand-steel/40 bg-white p-5 transition-all hover:border-brand-steel hover:shadow-sm">
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">
-            <div
-              aria-hidden="true"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-mint/45 text-sm font-semibold text-brand-primary-deep ring-1 ring-brand-steel/35"
-            >
-              {getInitials(contact.name)}
-            </div>
+            {showAvatarImg ? (
+              <img
+                src={contact.avatarSrc}
+                alt={contact.name}
+                onError={() => setAvatarFailed(true)}
+                className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-brand-steel/35"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-mint/45 text-sm font-semibold text-brand-primary-deep ring-1 ring-brand-steel/35"
+              >
+                {getInitials(contact.name)}
+              </div>
+            )}
             <div className="min-w-0">
               <h2 className="truncate text-base font-semibold text-slate-900">
                 {contact.name}

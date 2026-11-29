@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS public.contacts (
   phones JSONB NOT NULL DEFAULT '[]'::jsonb,
   email TEXT NOT NULL DEFAULT '' CHECK (char_length(email) <= 254),
   address TEXT NOT NULL DEFAULT '' CHECK (char_length(address) <= 500),
+  avatar_url TEXT NOT NULL DEFAULT '',
   created_by UUID DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -54,6 +55,9 @@ CREATE TABLE IF NOT EXISTS public.contacts (
 -- Idempotent migration for existing deployments
 ALTER TABLE public.contacts
   ADD COLUMN IF NOT EXISTS phones JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+ALTER TABLE public.contacts
+  ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';
 
 UPDATE public.contacts
 SET phones = jsonb_build_array(jsonb_build_object('label', 'Mobile', 'number', phone))
@@ -692,3 +696,77 @@ BEGIN
   END IF;
 END;
 $$;
+
+-- ----------------------------------------------------------------------------
+-- 7. Storage Bucket & RLS for Contact Profile Pictures
+-- ----------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.try_parse_uuid(input_text TEXT)
+RETURNS UUID
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+BEGIN
+  RETURN input_text::UUID;
+EXCEPTION
+  WHEN OTHERS THEN
+    RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.try_parse_uuid(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.try_parse_uuid(TEXT) TO authenticated;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'contact-avatars',
+  'contact-avatars',
+  false,
+  5242880,
+  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "contact_avatars_select_family" ON storage.objects;
+CREATE POLICY "contact_avatars_select_family"
+  ON storage.objects
+  FOR SELECT
+  TO authenticated
+  USING (
+    bucket_id = 'contact-avatars'
+    AND public.is_family_member(public.try_parse_uuid((storage.foldername(name))[1]))
+  );
+
+DROP POLICY IF EXISTS "contact_avatars_insert_family" ON storage.objects;
+CREATE POLICY "contact_avatars_insert_family"
+  ON storage.objects
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    bucket_id = 'contact-avatars'
+    AND public.is_family_member(public.try_parse_uuid((storage.foldername(name))[1]))
+  );
+
+DROP POLICY IF EXISTS "contact_avatars_update_family" ON storage.objects;
+CREATE POLICY "contact_avatars_update_family"
+  ON storage.objects
+  FOR UPDATE
+  TO authenticated
+  USING (
+    bucket_id = 'contact-avatars'
+    AND public.is_family_member(public.try_parse_uuid((storage.foldername(name))[1]))
+  )
+  WITH CHECK (
+    bucket_id = 'contact-avatars'
+    AND public.is_family_member(public.try_parse_uuid((storage.foldername(name))[1]))
+  );
+
+DROP POLICY IF EXISTS "contact_avatars_delete_family" ON storage.objects;
+CREATE POLICY "contact_avatars_delete_family"
+  ON storage.objects
+  FOR DELETE
+  TO authenticated
+  USING (
+    bucket_id = 'contact-avatars'
+    AND public.is_family_member(public.try_parse_uuid((storage.foldername(name))[1]))
+  );

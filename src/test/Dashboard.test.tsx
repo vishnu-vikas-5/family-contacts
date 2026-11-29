@@ -20,6 +20,7 @@ const contacts: Contact[] = [
     phones: [{ label: 'Mobile', number: '+91 98765 43210' }],
     email: 'priya@clinic.in',
     address: '10 Residency Road, Bengaluru',
+    avatarSrc: 'https://example.com/priya.jpg',
     created_by: 'user-1',
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
@@ -60,6 +61,10 @@ describe('Dashboard', () => {
 
     expect(screen.getByText('2 contacts')).toBeInTheDocument();
     expect(screen.getByText('Dr. Priya Rao')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Dr. Priya Rao' })).toHaveAttribute(
+      'src',
+      'https://example.com/priya.jpg'
+    );
     expect(screen.getByText('Rohan Verma')).toBeInTheDocument();
 
     const callPriya = screen.getByRole('link', { name: 'Call Dr. Priya Rao' });
@@ -181,6 +186,8 @@ describe('Dashboard', () => {
       ],
       email: 'vikram@example.com',
       address: '22 Park Street, Kolkata',
+      avatarFile: null,
+      removeAvatar: false,
     });
   });
 
@@ -218,6 +225,8 @@ describe('Dashboard', () => {
       phones: [{ label: 'Mobile', number: '+91 98765 43210' }],
       email: 'priya@clinic.in',
       address: '10 Residency Road, Bengaluru',
+      avatarFile: null,
+      removeAvatar: false,
     });
   });
 

@@ -9,6 +9,7 @@ import { FamilySettingsModal } from './components/family/FamilySettingsModal';
 import { ProfileModal } from './components/profile/ProfileModal';
 import { SupabaseSetupScreen } from './components/ui/SupabaseSetupScreen';
 import { ToastContainer, type ToastItem, type ToastVariant } from './components/ui/ToastContainer';
+import { resizeAvatarImage } from './lib/imageUtils';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import type {
   Contact,
@@ -41,6 +42,69 @@ function getErrorMessage(err: unknown, fallback: string): string {
     if (typeof msg === 'string' && msg.trim()) return msg;
   }
   return fallback;
+}
+
+const AVATAR_BUCKET = 'contact-avatars';
+
+async function attachSignedAvatars(rawContacts: Contact[]): Promise<Contact[]> {
+  const storagePaths = Array.from(
+    new Set(
+      rawContacts
+        .map((c) => c.avatar_url?.trim() || '')
+        .filter((p) => p.length > 0 && !/^https?:\/\//i.test(p))
+    )
+  );
+
+  const signedByPath = new Map<string, string>();
+  if (storagePaths.length > 0) {
+    const { data, error } = await supabase.storage
+      .from(AVATAR_BUCKET)
+      .createSignedUrls(storagePaths, 3600);
+    if (!error && data) {
+      for (const item of data) {
+        if (item.path && item.signedUrl) {
+          signedByPath.set(item.path, item.signedUrl);
+        }
+      }
+    }
+  }
+
+  return rawContacts.map((contact) => {
+    const rawPath = contact.avatar_url?.trim() || '';
+    if (!rawPath) return { ...contact, avatarSrc: undefined };
+    if (/^https?:\/\//i.test(rawPath)) return { ...contact, avatarSrc: rawPath };
+    return { ...contact, avatarSrc: signedByPath.get(rawPath) };
+  });
+}
+
+async function uploadContactAvatar(
+  familyId: string,
+  file: File
+): Promise<{ path: string; signedUrl?: string }> {
+  const { blob, contentType, extension } = await resizeAvatarImage(file);
+  const path = `${familyId}/${crypto.randomUUID()}.${extension}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(AVATAR_BUCKET)
+    .upload(path, blob, { contentType, upsert: false });
+
+  if (uploadError) {
+    throw new Error(
+      `Photo upload failed (${uploadError.message}). Make sure the storage migration in supabase/schema.sql has been run.`
+    );
+  }
+
+  const { data } = await supabase.storage
+    .from(AVATAR_BUCKET)
+    .createSignedUrl(path, 3600);
+
+  return { path, signedUrl: data?.signedUrl };
+}
+
+async function removeContactAvatar(path?: string | null) {
+  const trimmed = path?.trim();
+  if (!trimmed || /^https?:\/\//i.test(trimmed)) return;
+  await supabase.storage.from(AVATAR_BUCKET).remove([trimmed]);
 }
 
 export function App() {
@@ -212,7 +276,10 @@ export function App() {
         if (membersRes.error) throw membersRes.error;
         if (invitesRes.error) throw invitesRes.error;
 
-        setContacts((contactsRes.data ?? []) as Contact[]);
+        const contactsWithAvatars = await attachSignedAvatars(
+          (contactsRes.data ?? []) as Contact[]
+        );
+        setContacts(contactsWithAvatars);
         setMembers((membersRes.data ?? []) as FamilyMemberProfile[]);
         setFamilyInvitations((invitesRes.data ?? []) as FamilyInvitation[]);
       } catch (err) {
@@ -246,8 +313,11 @@ export function App() {
             .select('*')
             .eq('family_id', activeFamilyId)
             .order('name', { ascending: true })
-            .then(({ data }) => {
-              if (data) setContacts(data as Contact[]);
+            .then(async ({ data }) => {
+              if (data) {
+                const resolved = await attachSignedAvatars(data as Contact[]);
+                setContacts(resolved);
+              }
             });
         }
       )
@@ -265,6 +335,14 @@ export function App() {
     if (!activeFamilyId || !session) throw new Error('No active family selected.');
 
     const primaryPhone = values.phones[0]?.number ?? '';
+    let uploadedAvatarPath = '';
+    let uploadedSignedUrl: string | undefined;
+
+    if (values.avatarFile) {
+      const uploaded = await uploadContactAvatar(activeFamilyId, values.avatarFile);
+      uploadedAvatarPath = uploaded.path;
+      uploadedSignedUrl = uploaded.signedUrl;
+    }
 
     const { data, error } = await supabase
       .from('contacts')
@@ -275,15 +353,26 @@ export function App() {
         phones: values.phones,
         email: values.email,
         address: values.address,
+        avatar_url: uploadedAvatarPath,
         created_by: session.user.id,
       })
       .select()
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (uploadedAvatarPath) {
+        await removeContactAvatar(uploadedAvatarPath);
+      }
+      throw new Error(error.message);
+    }
+
+    const createdContact: Contact = {
+      ...(data as Contact),
+      avatarSrc: uploadedSignedUrl,
+    };
 
     setContacts((prev) =>
-      [...prev, data as Contact].sort((a, b) => a.name.localeCompare(b.name))
+      [...prev, createdContact].sort((a, b) => a.name.localeCompare(b.name))
     );
     notify('success', `Added ${values.name} to contacts.`);
   };
@@ -291,7 +380,20 @@ export function App() {
   const handleUpdateContact = async (contactId: string, values: ContactFormValues) => {
     if (!activeFamilyId) throw new Error('No active family selected.');
 
+    const existing = contacts.find((c) => c.id === contactId);
+    const oldAvatarPath = existing?.avatar_url ?? '';
     const primaryPhone = values.phones[0]?.number ?? '';
+
+    let nextAvatarPath = values.removeAvatar ? '' : oldAvatarPath;
+    let nextAvatarSrc = values.removeAvatar ? undefined : existing?.avatarSrc;
+    let newlyUploadedPath = '';
+
+    if (values.avatarFile) {
+      const uploaded = await uploadContactAvatar(activeFamilyId, values.avatarFile);
+      nextAvatarPath = uploaded.path;
+      nextAvatarSrc = uploaded.signedUrl;
+      newlyUploadedPath = uploaded.path;
+    }
 
     const { data, error } = await supabase
       .from('contacts')
@@ -301,17 +403,32 @@ export function App() {
         phones: values.phones,
         email: values.email,
         address: values.address,
+        avatar_url: nextAvatarPath,
       })
       .eq('id', contactId)
       .eq('family_id', activeFamilyId)
       .select()
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (newlyUploadedPath) {
+        await removeContactAvatar(newlyUploadedPath);
+      }
+      throw new Error(error.message);
+    }
+
+    if (oldAvatarPath && (values.removeAvatar || newlyUploadedPath)) {
+      await removeContactAvatar(oldAvatarPath);
+    }
+
+    const updatedContact: Contact = {
+      ...(data as Contact),
+      avatarSrc: nextAvatarSrc,
+    };
 
     setContacts((prev) =>
       prev
-        .map((c) => (c.id === contactId ? (data as Contact) : c))
+        .map((c) => (c.id === contactId ? updatedContact : c))
         .sort((a, b) => a.name.localeCompare(b.name))
     );
     notify('success', `Updated ${values.name}.`);
@@ -330,6 +447,10 @@ export function App() {
     if (error) {
       notify('error', error.message);
       throw new Error(error.message);
+    }
+
+    if (target?.avatar_url) {
+      await removeContactAvatar(target.avatar_url);
     }
 
     setContacts((prev) => prev.filter((c) => c.id !== contactId));

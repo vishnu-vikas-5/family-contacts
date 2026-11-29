@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { AlertCircle, Camera, Loader2, Plus, Trash2, X } from 'lucide-react';
 import {
   getContactPhones,
+  getInitials,
   hasValidationErrors,
   PHONE_LABELS,
   validateContactForm,
   type ContactValidationErrors,
 } from '../../lib/contactUtils';
+import { validateAvatarFile } from '../../lib/imageUtils';
 import type { Contact, ContactFormValues, PhoneEntry } from '../../types/database';
 import { ModalDialog } from '../ui/ModalDialog';
 
@@ -48,6 +50,12 @@ export function ContactFormModal({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const [removeAvatar, setRemoveAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
   const emailInputRef = useRef<HTMLInputElement>(null);
@@ -71,8 +79,53 @@ export function ContactFormModal({
       setErrors({});
       setSubmitError(null);
       setIsSubmitting(false);
+      setAvatarFile(null);
+      setRemoveAvatar(false);
+      setAvatarError(null);
+      setAvatarPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   }, [open, initialContact]);
+
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    };
+  }, [avatarPreviewUrl]);
+
+  const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validationError = validateAvatarFile(file);
+    if (validationError) {
+      setAvatarError(validationError);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    setAvatarError(null);
+    setRemoveAvatar(false);
+    setAvatarFile(file);
+    setAvatarPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
+  };
+
+  const handleRemoveAvatar = () => {
+    setAvatarFile(null);
+    setRemoveAvatar(true);
+    setAvatarError(null);
+    setAvatarPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const handleTextFieldChange = (
     field: 'name' | 'email' | 'address',
@@ -185,6 +238,8 @@ export function ContactFormModal({
         phones: cleanedPhones,
         email: values.email.trim(),
         address: values.address.trim(),
+        avatarFile,
+        removeAvatar,
       });
       onClose();
     } catch (err) {
@@ -197,6 +252,8 @@ export function ContactFormModal({
   };
 
   const isEditing = Boolean(initialContact);
+  const activeAvatarSrc =
+    avatarPreviewUrl ?? (!removeAvatar ? initialContact?.avatarSrc ?? null : null);
 
   return (
     <ModalDialog
@@ -220,6 +277,64 @@ export function ContactFormModal({
             <span>{submitError}</span>
           </div>
         )}
+
+        {/* Profile Picture */}
+        <div className="flex items-center gap-4 rounded-2xl border border-brand-steel/40 bg-brand-cream/30 p-3.5">
+          {activeAvatarSrc ? (
+            <img
+              src={activeAvatarSrc}
+              alt={values.name || 'Contact profile picture preview'}
+              className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-1 ring-brand-steel/40"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-mint/55 text-base font-semibold text-brand-primary-deep ring-1 ring-brand-steel/35"
+            >
+              {getInitials(values.name)}
+            </div>
+          )}
+
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-slate-800">Profile picture</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Optional · JPG, PNG, or WebP (max 5 MB)
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <input
+                ref={fileInputRef}
+                id="contact-avatar-input"
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarChange}
+                className="sr-only"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-brand-steel/50 bg-white px-3 py-1.5 text-xs font-semibold text-brand-primary-deep transition-colors hover:bg-brand-mint/25"
+              >
+                <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                {activeAvatarSrc ? 'Change photo' : 'Upload photo'}
+              </button>
+              {activeAvatarSrc && (
+                <button
+                  type="button"
+                  onClick={handleRemoveAvatar}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Remove
+                </button>
+              )}
+            </div>
+            {avatarError && (
+              <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+                {avatarError}
+              </p>
+            )}
+          </div>
+        </div>
 
         <div>
           <label htmlFor="contact-name" className="mb-1.5 block text-sm font-medium text-slate-700">
