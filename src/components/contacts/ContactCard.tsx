@@ -12,11 +12,12 @@ import { ModalDialog } from '../ui/ModalDialog';
 
 interface ContactCardProps {
   contact: Contact;
+  onView: (contact: Contact) => void;
   onEdit: (contact: Contact) => void;
   onDelete: (contact: Contact) => void;
 }
 
-export function ContactCard({ contact, onEdit, onDelete }: ContactCardProps) {
+export function ContactCard({ contact, onView, onEdit, onDelete }: ContactCardProps) {
   const [isCallPickerOpen, setIsCallPickerOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
@@ -31,24 +32,29 @@ export function ContactCard({ contact, onEdit, onDelete }: ContactCardProps) {
     <article className="group flex flex-col justify-between rounded-2xl border border-brand-steel/40 bg-white p-5 transition-all hover:border-brand-steel hover:shadow-sm">
       <div>
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3.5">
+          <button
+            type="button"
+            onClick={() => onView(contact)}
+            aria-label={`View profile of ${contact.name}`}
+            className="group/profile flex min-w-0 flex-1 items-center gap-3.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+          >
             {showAvatarImg ? (
               <img
                 src={contact.avatarSrc}
                 alt={contact.name}
                 onError={() => setAvatarFailed(true)}
-                className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-brand-steel/35"
+                className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-brand-steel/35 transition-transform group-hover/profile:scale-[1.03]"
               />
             ) : (
               <div
                 aria-hidden="true"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-mint/45 text-sm font-semibold text-brand-primary-deep ring-1 ring-brand-steel/35"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-mint/45 text-sm font-semibold text-brand-primary-deep ring-1 ring-brand-steel/35 transition-colors group-hover/profile:bg-brand-mint/70"
               >
                 {getInitials(contact.name)}
               </div>
             )}
             <div className="min-w-0">
-              <h2 className="truncate text-base font-semibold text-slate-900">
+              <h2 className="truncate text-base font-semibold text-slate-900 group-hover/profile:text-brand-primary-deep group-hover/profile:underline">
                 {contact.name}
               </h2>
               <div className="mt-0.5 flex items-center gap-1.5">
@@ -62,7 +68,7 @@ export function ContactCard({ contact, onEdit, onDelete }: ContactCardProps) {
                 )}
               </div>
             </div>
-          </div>
+          </button>
 
           <div className="flex shrink-0 items-center gap-1">
             <button

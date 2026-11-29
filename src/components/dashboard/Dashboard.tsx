@@ -12,6 +12,7 @@ import {
 import { filterContacts } from '../../lib/contactUtils';
 import type { Contact, ContactFormValues, Family } from '../../types/database';
 import { ContactCard } from '../contacts/ContactCard';
+import { ContactDetailModal } from '../contacts/ContactDetailModal';
 import { ContactFormModal } from '../contacts/ContactFormModal';
 import { DeleteContactModal } from '../contacts/DeleteContactModal';
 
@@ -41,6 +42,7 @@ export function Dashboard({
   onOpenFamilySettings,
 }: DashboardProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewingContact, setViewingContact] = useState<Contact | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
@@ -238,6 +240,7 @@ export function Dashboard({
               <ContactCard
                 key={contact.id}
                 contact={contact}
+                onView={(c) => setViewingContact(c)}
                 onEdit={openEditModal}
                 onDelete={(c) => setDeletingContact(c)}
               />
@@ -245,6 +248,12 @@ export function Dashboard({
           </div>
         </section>
       )}
+
+      <ContactDetailModal
+        contact={viewingContact}
+        onClose={() => setViewingContact(null)}
+        onEdit={openEditModal}
+      />
 
       <ContactFormModal
         open={isFormOpen}

@@ -258,4 +258,32 @@ describe('Dashboard', () => {
     await user.click(within(confirmDialog).getByRole('button', { name: 'Delete Contact' }));
     expect(onDeleteContact).toHaveBeenCalledWith('c-1');
   });
+
+  it('opens enlarged contact profile modal when clicking a contact', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Dashboard
+        activeFamily={family}
+        contacts={contacts}
+        memberCount={2}
+        isLoadingContacts={false}
+        contactsError={null}
+        onRetryContacts={vi.fn()}
+        onAddContact={vi.fn()}
+        onUpdateContact={vi.fn()}
+        onDeleteContact={vi.fn()}
+        onOpenFamilySettings={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'View profile of Dr. Priya Rao' }));
+    const detailDialog = screen.getByRole('dialog', { name: 'Dr. Priya Rao' });
+    expect(detailDialog).toHaveAttribute('open');
+    expect(within(detailDialog).getByRole('img', { name: 'Dr. Priya Rao profile' })).toHaveAttribute(
+      'src',
+      'https://example.com/priya.jpg'
+    );
+    expect(within(detailDialog).getByText('10 Residency Road, Bengaluru')).toBeInTheDocument();
+  });
 });

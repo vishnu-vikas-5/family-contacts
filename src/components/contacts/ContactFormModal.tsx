@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { AlertCircle, Camera, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { AlertCircle, Camera, Crop, Loader2, Plus, Trash2, X } from 'lucide-react';
 import {
   getContactPhones,
   getInitials,
@@ -11,6 +11,7 @@ import {
 import { validateAvatarFile } from '../../lib/imageUtils';
 import type { Contact, ContactFormValues, PhoneEntry } from '../../types/database';
 import { ModalDialog } from '../ui/ModalDialog';
+import { ImageCropperModal } from './ImageCropperModal';
 
 interface ContactFormModalProps {
   open: boolean;
@@ -51,6 +52,8 @@ export function ContactFormModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [rawAvatarFile, setRawAvatarFile] = useState<File | null>(null);
+  const [croppingFile, setCroppingFile] = useState<File | null>(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -80,6 +83,8 @@ export function ContactFormModal({
       setSubmitError(null);
       setIsSubmitting(false);
       setAvatarFile(null);
+      setRawAvatarFile(null);
+      setCroppingFile(null);
       setRemoveAvatar(false);
       setAvatarError(null);
       setAvatarPreviewUrl((prev) => {
@@ -108,16 +113,25 @@ export function ContactFormModal({
     }
 
     setAvatarError(null);
+    setRawAvatarFile(file);
+    setCroppingFile(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleCropConfirmed = (croppedFile: File) => {
+    setCroppingFile(null);
     setRemoveAvatar(false);
-    setAvatarFile(file);
+    setAvatarFile(croppedFile);
     setAvatarPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
-      return URL.createObjectURL(file);
+      return URL.createObjectURL(croppedFile);
     });
   };
 
   const handleRemoveAvatar = () => {
     setAvatarFile(null);
+    setRawAvatarFile(null);
+    setCroppingFile(null);
     setRemoveAvatar(true);
     setAvatarError(null);
     setAvatarPreviewUrl((prev) => {
@@ -256,17 +270,18 @@ export function ContactFormModal({
     avatarPreviewUrl ?? (!removeAvatar ? initialContact?.avatarSrc ?? null : null);
 
   return (
-    <ModalDialog
-      open={open}
-      onClose={onClose}
-      title={isEditing ? 'Edit Contact' : 'Add Contact'}
-      description={
-        isEditing
-          ? 'Update contact details for everyone in your family directory.'
-          : 'Save a new contact to your shared family directory.'
-      }
-      lightDismiss={!isSubmitting}
-    >
+    <>
+      <ModalDialog
+        open={open}
+        onClose={onClose}
+        title={isEditing ? 'Edit Contact' : 'Add Contact'}
+        description={
+          isEditing
+            ? 'Update contact details for everyone in your family directory.'
+            : 'Save a new contact to your shared family directory.'
+        }
+        lightDismiss={!isSubmitting}
+      >
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
         {submitError && (
           <div
@@ -317,6 +332,16 @@ export function ContactFormModal({
                 <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                 {activeAvatarSrc ? 'Change photo' : 'Upload photo'}
               </button>
+              {rawAvatarFile && (
+                <button
+                  type="button"
+                  onClick={() => setCroppingFile(rawAvatarFile)}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-brand-steel/50 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-brand-cream/70"
+                >
+                  <Crop className="h-3.5 w-3.5" aria-hidden="true" />
+                  Re-crop
+                </button>
+              )}
               {activeAvatarSrc && (
                 <button
                   type="button"
@@ -584,5 +609,12 @@ export function ContactFormModal({
         </div>
       </form>
     </ModalDialog>
+
+      <ImageCropperModal
+        file={croppingFile}
+        onCancel={() => setCroppingFile(null)}
+        onConfirm={handleCropConfirmed}
+      />
+    </>
   );
 }
